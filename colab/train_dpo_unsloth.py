@@ -71,7 +71,19 @@ def main() -> int:
         random_state=42,
     )
 
-    train_ds = Dataset.from_list(rows)
+    def format_with_chat_template(row: dict[str, str]) -> dict[str, str]:
+        prompt_text = tokenizer.apply_chat_template(
+            [{"role": "user", "content": row["prompt"]}],
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+        return {
+            "prompt": prompt_text,
+            "chosen": row["chosen"] + (tokenizer.eos_token or ""),
+            "rejected": row["rejected"] + (tokenizer.eos_token or ""),
+        }
+
+    train_ds = Dataset.from_list([format_with_chat_template(r) for r in rows])
     trainer = DPOTrainer(
         model=model,
         ref_model=None,

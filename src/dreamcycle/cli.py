@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .auditor import run_morning_audit
 from .benchmark import compare_v1_v2
+from .code_arena import run_code_arena
 from .config import DreamConfig
 from .daylog import record_daylog
 from .dreamer import run_dream_session
@@ -81,6 +82,14 @@ def _build_parser() -> argparse.ArgumentParser:
     p_bench.add_argument("--v1", required=True, help="Baseline v1 model name")
     p_bench.add_argument("--v2", required=True, help="Candidate v2 model name")
     p_bench.add_argument("--out", type=Path, help="Optional Markdown report path")
+
+    p_code = sub.add_parser(
+        "code-arena",
+        help="Run air-gapped Python unit-test Best-of-N on-policy DPO mining + holdout pass@1",
+    )
+    p_code.add_argument("--samples", type=int, default=4, help="Best-of-N samples per train task")
+    p_code.add_argument("--temperature", type=float, default=0.75)
+    p_code.add_argument("--tasks-jsonl", type=Path, help="Optional external JSONL task dataset")
 
     return parser
 
@@ -167,6 +176,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "benchmark":
         md = compare_v1_v2(cfg, v1_model=args.v1, v2_model=args.v2, out_path=args.out)
         print(md)
+        return 0
+
+    if args.command == "code-arena":
+        summary = run_code_arena(
+            cfg,
+            samples_per_train=args.samples,
+            temperature=args.temperature,
+            tasks_jsonl=args.tasks_jsonl,
+        )
+        print(
+            f"[CODE-ARENA] model={summary['model']} | train_pass@1={summary['train_pass1']} | "
+            f"train_pass@N={summary['train_passN']} | holdout_pass@1={summary['holdout_pass1']} "
+            f"({summary['holdout_accuracy_pct']}%) | on_policy_dpo_pairs={summary['on_policy_dpo_pairs']}"
+        )
         return 0
 
     return 1
