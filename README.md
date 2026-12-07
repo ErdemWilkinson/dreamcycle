@@ -26,7 +26,7 @@ Air-gapped Day/Night/Morning verification and **on-policy DPO dataset generation
 
 ## Real Air-Gapped Benchmarks (RTX 4050)
 
-### 1. Code Arena — 7.6B Qwen2 (`general-coder:latest`, `Q4_K_M`, `num_ctx=2048`)
+### 1. Code Arena — `BlossomsAI/Qwen2.5-Coder-7B-Instruct-Uncensored` (7.6B, `Q4_K_M`, `num_ctx=2048`)
 - Built-in 10-task train / 6-task holdout pilot (Best-of-4, `temp=0.75`, 15m 28s):
   - `train pass@1`: **`7/10` (70%)** → `train pass@4`: **`9/10` (90%)**
   - Strict on-policy DPO pairs exported: **`7`** (from tasks with mixed pass/fail; `0` garbage rows from `4/4` or `0/4` tasks)
