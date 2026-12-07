@@ -1,0 +1,14 @@
+[Unit]
+Description=DreamCycle 24/7 Air-Gapped Circadian Supervisor
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/dreamcycle
+ExecStart=/usr/bin/docker compose run --rm dreamcycle supervise --domain math --rounds 10 --awake-seconds 57600 --max-cycles 0
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

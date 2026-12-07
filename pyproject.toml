@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dreamcycle"
+version = "0.1.0"
+description = "Offline Day/Night/Morning dreaming and deterministic auditing framework for LLMs"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = [
+    "sympy>=1.12",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+dreamcycle = "dreamcycle.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

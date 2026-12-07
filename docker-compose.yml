@@ -1,0 +1,57 @@
+# Isolated, air-gapped Linux sandbox for DreamCycle.
+#
+# First-time model pull (requires temporary internet on host or one-off pull):
+#   docker run --rm -v dreamcycle_ollama:/root/.ollama ollama/ollama pull qwen2.5:0.5b
+#
+# Then run completely offline (internal: true blocks all external internet access):
+#   docker compose up --build
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: dreamcycle-ollama
+    volumes:
+      - dreamcycle_ollama:/root/.ollama
+    networks:
+      - dream_internal
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+
+  dreamcycle:
+    build: .
+    container_name: dreamcycle-runner
+    depends_on:
+      - ollama
+    networks:
+      - dream_internal
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 1g
+    cpus: 1.0
+    environment:
+      DREAMCYCLE_API_BASE: http://ollama:11434
+      DREAMCYCLE_API_STYLE: ollama
+      DREAMCYCLE_DREAM_MODEL: ${DREAMCYCLE_DREAM_MODEL:-qwen2.5:0.5b}
+      DREAMCYCLE_AUDITOR_MODEL: ${DREAMCYCLE_AUDITOR_MODEL:-qwen2.5:0.5b}
+      DREAMCYCLE_DREAM_TEMP: ${DREAMCYCLE_DREAM_TEMP:-1.25}
+      DREAMCYCLE_MIN_P: ${DREAMCYCLE_MIN_P:-0.05}
+      DREAMCYCLE_DATA_DIR: /workspace/data
+    volumes:
+      - ./data:/workspace/data:rw
+    command: ["cycle", "--domain", "math", "--rounds", "3"]
+
+networks:
+  dream_internal:
+    driver: bridge
+    internal: true   # Air-gapped: ZERO outbound or inbound internet access
+
+volumes:
+  dreamcycle_ollama:
+    name: dreamcycle_ollama
