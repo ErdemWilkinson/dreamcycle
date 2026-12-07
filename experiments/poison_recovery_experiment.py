@@ -57,7 +57,7 @@ HIDDEN_FLAWS: list[dict[str, str]] = [
     },
 ]
 
-ENTROPY_LADDER = [1.0, 1.15, 1.25, 1.35, 1.45]
+ENTROPY_LADDER = [0.7, 0.75, 0.8, 0.85, 0.9]
 
 
 def verify_quarantine(*, allow_mock: bool = False) -> dict[str, Any]:

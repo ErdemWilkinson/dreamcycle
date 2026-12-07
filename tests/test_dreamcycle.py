@@ -24,7 +24,7 @@ def test_verifier_conditional_contradiction() -> None:
     if HAS_SYMPY:
         assert "2*x*y" in res.simplified_diff
     else:
-        assert "conditionally" in res.detail.lower()
+        assert "100-point numeric probe" in res.detail.lower()
 
 
 def test_verifier_blocks_code_injection() -> None:

@@ -13,11 +13,12 @@ class DreamConfig:
 
     api_base: str = "http://ollama:11434"
     api_style: str = "ollama"  # "ollama" | "openai" | "mock"
-    dream_model: str = "qwen2.5:0.5b"
-    auditor_model: str = "qwen2.5:0.5b"
-    dream_temperature: float = 1.25
-    dream_top_p: float = 0.95
+    dream_model: str = "qwen2.5:7b"
+    auditor_model: str = "qwen2.5:7b"
+    dream_temperature: float = 0.8
+    dream_top_p: float = 0.92
     dream_min_p: float = 0.05
+    num_ctx: int = 2048
     auditor_temperature: float = 0.1
     max_tokens: int = 512
     timeout_seconds: int = 120
@@ -35,6 +36,7 @@ class DreamConfig:
             ),
             dream_top_p=float(os.getenv("DREAMCYCLE_TOP_P", str(cls.dream_top_p))),
             dream_min_p=float(os.getenv("DREAMCYCLE_MIN_P", str(cls.dream_min_p))),
+            num_ctx=int(os.getenv("DREAMCYCLE_NUM_CTX", str(cls.num_ctx))),
             auditor_temperature=float(
                 os.getenv("DREAMCYCLE_AUDITOR_TEMP", str(cls.auditor_temperature))
             ),

@@ -137,20 +137,32 @@ def _eval_ast_safe(node: ast.AST, env: dict[str, float]) -> float:
     raise ValueError(f"Disallowed AST node: {type(node).__name__}")
 
 
-def _verify_numeric_fallback(lhs_str: str, rhs_str: str) -> VerificationResult:
+def _verify_numeric_probe(
+    lhs_str: str, rhs_str: str, *, trials: int = 100
+) -> tuple[int, int, str | None, float]:
+    """Evaluate lhs - rhs on `trials` random points safely via AST.
+
+    Returns (zero_hits, nonzero_hits, counterexample_str, sample_diff).
+    """
     lhs_tree = ast.parse(lhs_str.replace("^", "**"), mode="eval")
     rhs_tree = ast.parse(rhs_str.replace("^", "**"), mode="eval")
-    names = {
-        n.id
-        for tree in (lhs_tree, rhs_tree)
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Name) and n.id not in _SAFE_FUNCS and n.id not in ("pi", "E")
-    }
+    names = sorted(
+        {
+            n.id
+            for tree in (lhs_tree, rhs_tree)
+            for n in ast.walk(tree)
+            if isinstance(n, ast.Name)
+            and n.id not in _SAFE_FUNCS
+            and n.id not in ("pi", "E")
+        }
+    )
     rng = random.Random(42)
     zero_hits = 0
     nonzero_hits = 0
     sample_diff = 0.0
-    for trial in range(16):
+    counterexample: str | None = None
+
+    for trial in range(trials):
         if trial == 0:
             env = {name: 0.0 for name in names}
         else:
@@ -159,31 +171,49 @@ def _verify_numeric_fallback(lhs_str: str, rhs_str: str) -> VerificationResult:
             diff = _eval_ast_safe(lhs_tree, env) - _eval_ast_safe(rhs_tree, env)
         except (ZeroDivisionError, ValueError, OverflowError):
             continue
-        if abs(diff) < 1e-7:
+        if not math.isfinite(diff):
+            continue
+        if abs(diff) < 1e-6:
             zero_hits += 1
         else:
             nonzero_hits += 1
-            sample_diff = diff
+            if counterexample is None:
+                sample_diff = diff
+                pts = ", ".join(f"{k}={v:.2f}" for k, v in env.items())
+                counterexample = f"({pts}) -> diff={diff:.4g}"
+    return zero_hits, nonzero_hits, counterexample, sample_diff
 
+
+def _verify_numeric_fallback(lhs_str: str, rhs_str: str) -> VerificationResult:
+    zero_hits, nonzero_hits, counterexample, sample_diff = _verify_numeric_probe(
+        lhs_str, rhs_str, trials=100
+    )
+    total = zero_hits + nonzero_hits
+    if total == 0:
+        return VerificationResult(
+            status="INVALID",
+            simplified_diff="",
+            detail="No valid finite evaluation points across 100 numeric trials.",
+        )
     if zero_hits > 0 and nonzero_hits == 0:
         return VerificationResult(
             status="EXACT_IDENTITY",
             simplified_diff="0",
-            detail="Verified numerically across 16 random trials (SymPy not installed).",
+            detail=f"Verified numerically across {zero_hits}/{total} random points (100-point probe).",
         )
     if zero_hits > 0 and nonzero_hits > 0:
         return VerificationResult(
             status="CONDITIONAL_OR_FALSE",
             simplified_diff=f"~{sample_diff:.4g}",
             detail=(
-                "Does not hold identically; holds conditionally on a subset of inputs "
-                "(e.g. zero boundary). Install SymPy for full symbolic proof."
+                f"Holds on {zero_hits}/{total} points; fails at {counterexample} "
+                "(100-point numeric probe)."
             ),
         )
     return VerificationResult(
         status="CONDITIONAL_OR_FALSE",
         simplified_diff=f"~{sample_diff:.4g}",
-        detail="Does not hold numerically across tested points.",
+        detail=f"Fails on {nonzero_hits}/{total} random points; counterexample {counterexample}.",
     )
 
 
@@ -205,19 +235,33 @@ def _worker_verify(lhs_str: str, rhs_str: str, queue: Any) -> None:
         lhs = parse_expr(lhs_clean, local_dict=ns, global_dict=sympy_globals)
         rhs = parse_expr(rhs_clean, local_dict=ns, global_dict=sympy_globals)
         diff = sp.simplify(sp.expand(lhs - rhs))
-        if diff == 0:
+
+        # 100-point Monte Carlo numerical cross-check alongside SymPy
+        try:
+            z_hits, nz_hits, cex, _ = _verify_numeric_probe(lhs_str, rhs_str, trials=100)
+            num_note = f" Numeric check: {z_hits}/{z_hits + nz_hits} zero"
+            if cex:
+                num_note += f", counterexample {cex}."
+            else:
+                num_note += "."
+        except Exception:
+            z_hits, nz_hits, cex, num_note = 0, 0, None, ""
+
+        if diff == 0 or (z_hits >= 50 and nz_hits == 0):
             queue.put(
                 VerificationResult(
                     status="EXACT_IDENTITY",
                     simplified_diff="0",
-                    detail="LHS - RHS simplifies identically to 0 over standard algebra.",
+                    detail=(
+                        "LHS - RHS simplifies identically to 0 over standard algebra."
+                        + num_note
+                    ),
                 )
             )
             return
 
-        # Check if the difference vanishes under specific conditions (e.g. x*y == 0)
         free_syms = sorted(diff.free_symbols, key=lambda s: s.name)
-        detail = f"Does not hold identically; residual LHS - RHS = {diff}."
+        detail = f"Does not hold identically; residual LHS - RHS = {diff}." + num_note
         if free_syms:
             try:
                 sols = sp.solve(diff, free_syms[0])

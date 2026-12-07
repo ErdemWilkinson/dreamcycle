@@ -85,6 +85,9 @@ def _fallback_extract_claims(dream_text: str, domain: str) -> list[dict[str, Any
             rhs = _latex_to_sympy_expr(parts[i + 1])
             if not lhs or not rhs or lhs == rhs:
                 continue
+            # Skip trivial variable assignments like `a = x`, `x = 0`, `y = 1`
+            if re.fullmatch(r"[a-zA-Z]", lhs) and re.fullmatch(r"[a-zA-Z0-9.\-]+", rhs):
+                continue
             key = (lhs, rhs)
             if key in seen:
                 continue

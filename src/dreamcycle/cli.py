@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from .auditor import run_morning_audit
+from .benchmark import compare_v1_v2
 from .config import DreamConfig
 from .daylog import record_daylog
 from .dreamer import run_dream_session
@@ -75,6 +76,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_sup.add_argument("--date", help="Date key (YYYY-MM-DD), defaults to today UTC")
 
     sub.add_parser("status", help="Show current Circadian Supervisor phase and Sleep Journal")
+
+    p_bench = sub.add_parser("benchmark", help="Run Eval Gate comparing v1 vs v2 models")
+    p_bench.add_argument("--v1", required=True, help="Baseline v1 model name")
+    p_bench.add_argument("--v2", required=True, help="Candidate v2 model name")
+    p_bench.add_argument("--out", type=Path, help="Optional Markdown report path")
 
     return parser
 
@@ -156,6 +162,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "status":
         print(read_status(cfg))
+        return 0
+
+    if args.command == "benchmark":
+        md = compare_v1_v2(cfg, v1_model=args.v1, v2_model=args.v2, out_path=args.out)
+        print(md)
         return 0
 
     return 1

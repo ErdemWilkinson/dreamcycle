@@ -65,6 +65,7 @@ class LLMClient:
         options: dict[str, Any] = {
             "temperature": temperature,
             "num_predict": max_tokens,
+            "num_ctx": self.config.num_ctx,
         }
         if top_p is not None:
             options["top_p"] = top_p
