@@ -1,33 +1,33 @@
 # dreamcycle (Türkçe)
 
-Yerel LLM'ler için internetsiz Linux sandbox içinde çalışan Gündüz/Gece/Sabah hipotez üretimi, SymPy doğrulama ve DPO veri ihracı aracı.
+Yerel LLM'ler için internetsiz Linux sandbox içinde çalışan deterministik doğrulama ve **on-policy DPO veri seti üretim** aracı.
 
 > Risk analizi: [RISK_MAP.md](RISK_MAP.md) | Kurulum ve kullanım: [USER_GUIDE.md](USER_GUIDE.md)
 
 ## Ne yapar?
 
-Modelin üstünde çalışan dış bir durum makinesi (`AWAKE -> DREAM -> AUDIT -> EVOLVE`) ile çalışır:
+Sıkılaştırılmış air-gapped Linux Docker konteyneri (`internal: true`, `read_only: true`, root olmayan kullanıcı, `cap_drop: ALL`) içinde iki deterministik doğrulama hattı sunar:
 
-1. **Gündüz (`day-log`):** Hatalı veya şüpheli gözlemleri `data/daylogs/` altına kaydeder.
-2. **Gece (`dream`):** İnternete kapalı Linux Docker konteynerinde (`internal: true`, `read_only: true`, root olmayan kullanıcı) yüksek entropide (`temp=1.0–1.45`, `min_p=0.05`) matematik/fizik hipotezleri üretir.
-3. **Sabah (`audit`):** İddiaları çıkarır (LLM veya deterministik LaTeX→SymPy çıkarıcı) ve beyaz listeli, zaman aşımlı SymPy alt sürecinde `LHS - RHS == 0` kontrolünden geçirir.
-4. **Evrim (`evolve`):** Doğrulanan çelişkileri `prompt / rejected / chosen` DPO çiftleri olarak `data/evolution/` altına yazar. Canlı ağırlıkları değiştirmez; yeni nesli `PENDING_BENCHMARK` kapısında bekletir.
+1. **Code Arena (`code-arena` — Ana On-Policy DPO Hattı):**
+   - Aynı prompttan `N` adet Python çözümü örnekler (`temp=0.75`) ve her birini 3 sn zaman aşımlı izole alt süreçte gerçek birim testlerinden geçirir.
+   - **Sıkı DPO Kapısı:** Yalnızca aynı prompttan **hem en az 1 geçen (`chosen`) hem en az 1 kalan (`rejected`)** çözüm çıktığında DPO çifti üretir.
+   - 200 görevlik (`150 train / 50 holdout`) özgün algoritma/edge-case seti (`scripts/generate_task_suite.py`) dahildir; harici `--tasks-jsonl` destekler.
+2. **Sembolik Denetim Döngüsü (`supervise` / `cycle`):**
+   - SymPy + 100 noktalı sayısal kontrol ile 7/24 `AWAKE -> DREAM -> AUDIT -> EVOLVE` durum makinesi.
+3. **Colab T4 DPO Eğitimi & Eval Gate (`colab/train_dpo_unsloth.py`):**
+   - Chat-template uyumlu Unsloth 4-bit QLoRA DPO eğitimi ve `PENDING_BENCHMARK` geçiş kapısı.
 
-## Ne yapmaz?
+## Gerçek RTX 4050 Karantina Sonuçları
 
-- Genel sohbet üslubunu veya olgusal bilgi eksikliğini düzeltmez (nesnel doğrulayıcı yok).
-- Otomatik fine-tuning yapmaz; çevrimdışı LoRA/DPO eğitimi için doğrulanmış veri seti üretir.
-
-## Gerçek Karantina Testi (`Qwen/Qwen2.5-0.5B-Instruct`)
-
-`qwen2.5:0.5b` (`Q4_K_M`, 494M parametre) ve SymPy `1.14.0` ile 10 turluk air-gapped test sonucu:
-- `9 KNOWN` (doğru özdeşlik), `13 CONTRADICTION` (DPO çiftine aktarıldı), `17 NOISE`.
-- Detay: [examples/qwen2.5-0.5b-instruct-experiment.md](examples/qwen2.5-0.5b-instruct-experiment.md)
+- **Code Arena (7.6B Qwen2, Best-of-4, 10 train / 6 holdout pilot):** `train pass@1: 7/10` → `pass@4: 9/10`, **7 temiz on-policy DPO çifti** (0 çöp veri).
+- **Sembolik Denetim (`Qwen/Qwen2.5-0.5B-Instruct`, SymPy 1.14.0):** `9 KNOWN`, `13 CONTRADICTION`, `17 NOISE` ([detay](examples/qwen2.5-0.5b-instruct-experiment.md)).
 
 ## Hızlı Başlangıç
 
 ```bash
-./sandbox/run_linux_sandbox.sh pull qwen2.5:0.5b
-./sandbox/run_linux_sandbox.sh cycle math 3
-docker compose run --rm dreamcycle status
+python scripts/generate_task_suite.py
+docker compose up -d ollama
+docker compose run --rm dreamcycle --dream-model qwen2.5:7b code-arena \
+  --samples 4 --temperature 0.75 --tasks-jsonl /workspace/data/tasks/suite_200.jsonl
+docker compose down
 ```
