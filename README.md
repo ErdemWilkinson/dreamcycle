@@ -51,12 +51,16 @@ docker compose run --rm dreamcycle --dream-model qwen2.5:7b code-arena \
 docker compose down
 ```
 
-### Train v2 LoRA on Free Google Colab (T4)
+### Train & Evaluate `v1 → v2` on Free Google Colab (T4)
 
-Upload `data/evolution/code_onpolicy_dpo_*.jsonl` to Colab and run:
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ErdemWilkinson/dreamcycle/blob/main/colab/DreamCycle_DPO_v1_to_v2.ipynb)
+
+The notebook automatically pulls the 65 air-gapped on-policy DPO pairs (`examples/datasets/code_onpolicy_dpo_65.jsonl`) and 50 unseen holdout tasks (`examples/datasets/holdout_50.jsonl`), evaluates `v1`, trains `v2` via Unsloth QLoRA DPO, and prints the `v1 vs v2` Eval Gate table.
+
+Or run standalone CLI:
 
 ```bash
-python colab/train_dpo_unsloth.py --dataset code_onpolicy_dpo.jsonl --output lora_v2
+python colab/train_dpo_unsloth.py --dataset examples/datasets/code_onpolicy_dpo_65.jsonl --output lora_v2
 ```
 
 ## Local Tests (No GPU Required)
