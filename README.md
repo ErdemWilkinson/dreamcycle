@@ -29,12 +29,19 @@ Air-gapped Day/Night/Morning verification and **on-policy DPO dataset generation
 ### 1. Code Arena — `BlossomsAI/Qwen2.5-Coder-7B-Instruct-Uncensored` (7.6B, `Q4_K_M`, `num_ctx=2048`)
 - **200-task suite (`150 train / 50 holdout`, Best-of-4, `temp=0.75`, 2h 50m, air-gapped Docker):**
   - `train pass@1`: **`39/150` (26.0%)** → `train pass@4`: **`74/150` (49.3%)** (+23.3 pts Best-of-N gain)
-  - **`holdout pass@1` (`v1` baseline):** **`13/50` (26.0%)** *(no ceiling effect — 74% headroom for `v2`)*
-  - Strict on-policy DPO pairs exported: **`58`** (168 KB JSONL; `0` garbage rows from `4/4` or `0/4` tasks)
-- **Pilot 16-task suite (`10 train / 6 holdout`, Best-of-4, 15m 28s):**
-  - `train pass@1`: `7/10` (70%) → `train pass@4`: `9/10` (90%), `7` on-policy DPO pairs.
+  - `holdout pass@1` (`v1` baseline): **`13/50` (26.0%)**
+  - Strict on-policy DPO pairs exported: **`58`** (+7 pilot = **`65`** total, `0` garbage rows)
 
-### 2. Symbolic Math Audit — `Qwen/Qwen2.5-0.5B-Instruct` (`qwen2.5:0.5b`, `Q4_K_M`)
+### 2. First Real `v1 → v2` Eval Gate Run (Kaggle GPU T4, Unsloth 4-bit QLoRA DPO)
+
+| Model | 50 Unseen Holdout `pass@1` | Accuracy | Delta |
+|---|---|---|---|
+| `v1` (`unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`) | `6/50` | `12.0%` | — |
+| `v2` (`v1 + 65 DPO pairs, 3 epochs, lr=5e-6`) | `6/50` | `12.0%` | `+0` (`NEUTRAL`, 0 regressions) |
+
+**Honest engineering diagnosis:** With only 65 pairs (~48 gradient steps at conservative `lr=5e-6`) and a base-model mismatch (`BlossomsAI` miner vs `unsloth` base), greedy decoding did not move. Next iteration requires scaling to 300+ matched-base pairs and testing higher LR / STaR-SFT + DPO.
+
+### 3. Symbolic Math Audit — `Qwen/Qwen2.5-0.5B-Instruct` (`qwen2.5:0.5b`, `Q4_K_M`)
 - 10-round air-gapped SymPy `1.14.0` run: `9 KNOWN`, `13 CONTRADICTION`, `17 NOISE`.
 - Details: [examples/qwen2.5-0.5b-instruct-experiment.md](examples/qwen2.5-0.5b-instruct-experiment.md)
 
