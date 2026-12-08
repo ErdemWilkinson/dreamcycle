@@ -19,7 +19,10 @@ Sıkılaştırılmış air-gapped Linux Docker konteyneri (`internal: true`, `re
 
 ## Gerçek RTX 4050 Karantina Sonuçları
 
-- **Code Arena (`BlossomsAI/Qwen2.5-Coder-7B-Instruct-Uncensored`, `Q4_K_M`, Best-of-4, 10 train / 6 holdout pilot):** `train pass@1: 7/10` → `pass@4: 9/10`, **7 temiz on-policy DPO çifti** (0 çöp veri).
+- **Code Arena — 200 Görev (`BlossomsAI/Qwen2.5-Coder-7B-Instruct-Uncensored`, `Q4_K_M`, Best-of-4, 2 sa 50 dk):**
+  - `train pass@1`: **`39/150` (%26.0)** → `train pass@4`: **`74/150` (%49.3)** (+23.3 puan)
+  - `holdout pass@1` (`v1` taban): **`13/50` (%26.0)**
+  - Sıkı on-policy DPO çifti: **`58`** adet (168 KB, 0 çöp veri).
 - **Sembolik Denetim (`Qwen/Qwen2.5-0.5B-Instruct`, SymPy 1.14.0):** `9 KNOWN`, `13 CONTRADICTION`, `17 NOISE` ([detay](examples/qwen2.5-0.5b-instruct-experiment.md)).
 
 ## Hızlı Başlangıç

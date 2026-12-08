@@ -27,10 +27,12 @@ Air-gapped Day/Night/Morning verification and **on-policy DPO dataset generation
 ## Real Air-Gapped Benchmarks (RTX 4050)
 
 ### 1. Code Arena — `BlossomsAI/Qwen2.5-Coder-7B-Instruct-Uncensored` (7.6B, `Q4_K_M`, `num_ctx=2048`)
-- Built-in 10-task train / 6-task holdout pilot (Best-of-4, `temp=0.75`, 15m 28s):
-  - `train pass@1`: **`7/10` (70%)** → `train pass@4`: **`9/10` (90%)**
-  - Strict on-policy DPO pairs exported: **`7`** (from tasks with mixed pass/fail; `0` garbage rows from `4/4` or `0/4` tasks)
-- Full 200-task (`150 train / 50 holdout`) air-gapped run in progress via `scripts/generate_task_suite.py`.
+- **200-task suite (`150 train / 50 holdout`, Best-of-4, `temp=0.75`, 2h 50m, air-gapped Docker):**
+  - `train pass@1`: **`39/150` (26.0%)** → `train pass@4`: **`74/150` (49.3%)** (+23.3 pts Best-of-N gain)
+  - **`holdout pass@1` (`v1` baseline):** **`13/50` (26.0%)** *(no ceiling effect — 74% headroom for `v2`)*
+  - Strict on-policy DPO pairs exported: **`58`** (168 KB JSONL; `0` garbage rows from `4/4` or `0/4` tasks)
+- **Pilot 16-task suite (`10 train / 6 holdout`, Best-of-4, 15m 28s):**
+  - `train pass@1`: `7/10` (70%) → `train pass@4`: `9/10` (90%), `7` on-policy DPO pairs.
 
 ### 2. Symbolic Math Audit — `Qwen/Qwen2.5-0.5B-Instruct` (`qwen2.5:0.5b`, `Q4_K_M`)
 - 10-round air-gapped SymPy `1.14.0` run: `9 KNOWN`, `13 CONTRADICTION`, `17 NOISE`.
