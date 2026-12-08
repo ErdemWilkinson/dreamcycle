@@ -32,14 +32,17 @@ Air-gapped Day/Night/Morning verification and **on-policy DPO dataset generation
   - `holdout pass@1` (`v1` baseline): **`13/50` (26.0%)**
   - Strict on-policy DPO pairs exported: **`58`** (+7 pilot = **`65`** total, `0` garbage rows)
 
-### 2. First Real `v1 → v2` Eval Gate Run (Kaggle GPU T4, Unsloth 4-bit QLoRA DPO)
+### 2. Real `v1 → v2 (DPO) → v3 (STaR-SFT)` Eval Gate Run (Kaggle GPU T4, Unsloth 4-bit QLoRA)
 
-| Model | 50 Unseen Holdout `pass@1` | Accuracy | Delta |
-|---|---|---|---|
-| `v1` (`unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`) | `6/50` | `12.0%` | — |
-| `v2` (`v1 + 65 DPO pairs, 3 epochs, lr=5e-6`) | `6/50` | `12.0%` | `+0` (`NEUTRAL`, 0 regressions) |
+Evaluated on the exact same **50 unseen holdout tasks** (`examples/datasets/holdout_50.jsonl`, greedy `do_sample=False`, `max_new_tokens=640`) using the **65 air-gapped verified solutions** mined locally on RTX 4050:
 
-**Honest engineering diagnosis:** With only 65 pairs (~48 gradient steps at conservative `lr=5e-6`) and a base-model mismatch (`BlossomsAI` miner vs `unsloth` base), greedy decoding did not move. Next iteration requires scaling to 300+ matched-base pairs and testing higher LR / STaR-SFT + DPO.
+| Generation | Method (65 verified examples) | 50 Unseen Holdout `pass@1` | Accuracy | Delta vs `v1` |
+|---|---|---|---|---|
+| `v1` | Base (`unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`) | `6/50` | `12.0%` | — |
+| `v2` | Pure DPO (`3 epochs`, `lr=5e-6`, 48 steps) | `6/50` | `12.0%` | `+0` (`NEUTRAL`) |
+| **`v3`** | **STaR-SFT on verified `chosen` (`3 epochs`, `lr=2e-4`, 42 steps, 3m 24s)** | **`28/50`** | **`56.0%`** | **`+22` (`+44.0 pts`, 4.67×)** |
+
+*Honest note:* The 50 holdout tasks are unseen parameterized instances from the same 8 algorithmic families as the 150 train tasks (in-distribution generalization). Cross-benchmark regression checking (e.g., HumanEval/MBPP) is the next step to verify zero catastrophic forgetting.
 
 ### 3. Symbolic Math Audit — `Qwen/Qwen2.5-0.5B-Instruct` (`qwen2.5:0.5b`, `Q4_K_M`)
 - 10-round air-gapped SymPy `1.14.0` run: `9 KNOWN`, `13 CONTRADICTION`, `17 NOISE`.

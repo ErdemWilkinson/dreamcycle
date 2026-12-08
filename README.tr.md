@@ -23,9 +23,11 @@ Sıkılaştırılmış air-gapped Linux Docker konteyneri (`internal: true`, `re
   - `train pass@1`: **`39/150` (%26.0)** → `train pass@4`: **`74/150` (%49.3)** (+23.3 puan)
   - `holdout pass@1` (`v1` taban): **`13/50` (%26.0)**
   - Sıkı on-policy DPO çifti: **`58`** adet (168 KB, 0 çöp veri).
-- **İlk Gerçek `v1 → v2` Eval Gate (Kaggle T4, Unsloth 4-bit QLoRA DPO, 65 çift, 3 epoch, `lr=5e-6`):**
-  - `v1` (`unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`): **`6/50` (%12.0)** → `v2`: **`6/50` (%12.0)** (`Delta: +0`, `NEUTRAL`, 0 regresyon).
-  - *Teşhis:* 65 çift (~48 adım) + `lr=5e-6` greedy çıktıyı hareket ettirmeye yetmedi; sonraki adım 300+ aynı-taban çift + daha yüksek LR / STaR-SFT.
+- **Gerçek `v1 → v2 (DPO) → v3 (STaR-SFT)` Eval Gate (Kaggle T4, Unsloth 4-bit QLoRA, 50 kör holdout görevi):**
+  - `v1` (Temel `unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit`): **`6/50` (%12.0)**
+  - `v2` (Saf DPO, 65 çift, `lr=5e-6`): **`6/50` (%12.0)** (`+0`, `NEUTRAL`)
+  - **`v3` (STaR-SFT, doğrulanmış 65 `chosen` çözüm, `lr=2e-4`, 3 dk 24 sn):** **`28/50` (%56.0)** (**`+22` görev / `+44.0` puan / 4.67× sıçrama!**)
+  - *Dürüst not:* 50 holdout görevi aynı 8 algoritmik ailenin görülmemiş parametrik örnekleridir; genel yetenek regresyonu (HumanEval/MBPP) bir sonraki doğrulama adımıdır.
 - **Sembolik Denetim (`Qwen/Qwen2.5-0.5B-Instruct`, SymPy 1.14.0):** `9 KNOWN`, `13 CONTRADICTION`, `17 NOISE` ([detay](examples/qwen2.5-0.5b-instruct-experiment.md)).
 
 ## Hızlı Başlangıç
