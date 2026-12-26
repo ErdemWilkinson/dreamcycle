@@ -55,7 +55,10 @@ def _latex_to_sympy_expr(expr: str) -> str:
     s = re.sub(r"\)\s*\(", ")*(", s)
     s = re.sub(r"\)\s*([a-zA-Z])", r")*\1", s)
     # Split adjacent single-letter variables like xy, pq, mv (avoiding known funcs)
-    known = {"sin", "cos", "tan", "exp", "log", "sqrt", "pi", "Abs"}
+    known = {
+        "sin", "cos", "tan", "exp", "log", "sqrt", "pi", "Abs",
+        "abs", "cosh", "sinh", "tanh", "atan", "asin", "acos", "diff", "sum", "lim",
+    }
 
     def _split_vars(match: re.Match[str]) -> str:
         word = match.group(0)
@@ -157,6 +160,8 @@ def run_morning_audit(
     """Audit a date's dream JSONL file and write a Morning Report in Markdown."""
     config.ensure_dirs()
     day_key = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key):
+        raise ValueError(f"Invalid date_str (expected YYYY-MM-DD): {day_key!r}")
     dream_path = config.dreams_dir / f"{day_key}.jsonl"
     if not dream_path.exists():
         raise FileNotFoundError(f"No dream log found for {day_key} at {dream_path}")

@@ -13,7 +13,9 @@ Designed for the 7B Goldilocks zone (30%-70% pass@1):
 from __future__ import annotations
 
 import json
+import os
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -312,25 +314,41 @@ def extract_python_code(reply: str) -> str:
     return reply.strip()
 
 
+def _in_docker_sandbox() -> bool:
+    return Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
+
+
 def run_unit_tests(
     candidate_code: str, test_code: str, *, timeout_seconds: float = 3.0
 ) -> tuple[bool, str]:
     """Execute candidate code + assertions inside an isolated subprocess."""
-    script = f"{candidate_code}\n\n# --- UNIT TESTS ---\n{test_code}\n"
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".py", encoding="utf-8", delete=True
-    ) as tf:
-        tf.write(script)
-        tf.flush()
+    if not _in_docker_sandbox() and os.environ.get("DREAMCYCLE_ALLOW_UNSANDBOXED_HOST") != "1":
+        return (
+            False,
+            "Refusing unsandboxed host execution outside Docker "
+            "(set DREAMCYCLE_ALLOW_UNSANDBOXED_HOST=1 to override explicitly).",
+        )
+    sentinel = f"__DREAMCYCLE_PASS_{secrets.token_hex(12)}__"
+    script = (
+        f"{candidate_code}\n\n"
+        f"# --- UNIT TESTS ---\n"
+        f"{test_code}\n"
+        f"print({sentinel!r})\n"
+    )
+    with tempfile.TemporaryDirectory() as td:
+        script_path = Path(td) / "candidate.py"
+        script_path.write_text(script, encoding="utf-8")
         try:
             proc = subprocess.run(
-                [sys.executable, "-I", tf.name],
+                [sys.executable, "-I", str(script_path)],
                 capture_output=True,
                 text=True,
                 timeout=timeout_seconds,
             )
-            if proc.returncode == 0:
+            if proc.returncode == 0 and sentinel in (proc.stdout or "").splitlines():
                 return True, "PASS"
+            if proc.returncode == 0:
+                return False, "EARLY_EXIT (completion sentinel missing)"
             err = (proc.stderr or proc.stdout).strip().splitlines()
             return False, (err[-1] if err else f"Exit code {proc.returncode}")[:200]
         except subprocess.TimeoutExpired:

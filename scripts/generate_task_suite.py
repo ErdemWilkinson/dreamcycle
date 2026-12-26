@@ -257,10 +257,26 @@ def _make_tasks() -> list[dict[str, Any]]:
     return tasks
 
 
+def _template_family(task_id: str) -> str:
+    return task_id.rsplit("_", 1)[0]
+
+
 def main() -> int:
     out_path = Path("data/tasks/suite_200.jsonl")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tasks = _make_tasks()
+    train_fams = {_template_family(t["task_id"]) for t in tasks if t["split"] == "train"}
+    hold_fams = {_template_family(t["task_id"]) for t in tasks if t["split"] == "holdout"}
+    overlap_tasks = [
+        t["task_id"] for t in tasks
+        if t["split"] == "holdout" and _template_family(t["task_id"]) in train_fams
+    ]
+    if overlap_tasks:
+        print(
+            f"WARNING: Template overlap detected! {len(overlap_tasks)}/{sum(1 for t in tasks if t['split'] == 'holdout')} "
+            f"holdout tasks share template families with train ({sorted(train_fams & hold_fams)}). "
+            "Treat this suite as in-distribution interpolation, NOT template-disjoint OOD generalization."
+        )
     with out_path.open("w", encoding="utf-8") as fh:
         for t in tasks:
             fh.write(json.dumps(t, ensure_ascii=False) + "\n")

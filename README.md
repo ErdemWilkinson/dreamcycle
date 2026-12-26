@@ -64,8 +64,10 @@ from the Ollama model above, which is why its holdout score differs.
   `pass@1` from 6/50 to 27/50, and the model still solved all 10 unrelated tasks.
 - v3 solved 23 of 40 previously unsolved training tasks. Training v4 on those as
   well made the holdout score worse (21/50), and the gate kept v3.
-- The holdout tasks come from the same 8 task families as the training tasks, so this shows
-  in-distribution gains. HumanEval and MBPP have not been run.
+- The holdout tasks come from the same 8 task families as the training tasks (`48/50` holdout
+  tasks share a template family with train; `generate_task_suite.py` now warns on overlap),
+  so this shows in-distribution gains rather than template-disjoint OOD generalization.
+  HumanEval and MBPP have not been run.
 
 ### Symbolic math audit
 

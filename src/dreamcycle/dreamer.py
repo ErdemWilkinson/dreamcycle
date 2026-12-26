@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,8 @@ def run_dream_session(
     config.ensure_dirs()
     now = datetime.now(timezone.utc)
     day_key = date_str or now.strftime("%Y-%m-%d")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day_key):
+        raise ValueError(f"Invalid date_str (expected YYYY-MM-DD): {day_key!r}")
     out_path = config.dreams_dir / f"{day_key}.jsonl"
 
     client = LLMClient(config)

@@ -36,6 +36,13 @@ _FORBIDDEN_TOKENS = (
     "class",
     "globals",
     "locals",
+    "vars",
+    "breakpoint",
+    "input",
+    "dir",
+    "print",
+    "type",
+    "compile",
     "os",
     "sys",
 )
@@ -64,6 +71,20 @@ def _is_safe_expression(expr: str) -> tuple[bool, str]:
                 return False, f"Forbidden token detected: {token}"
         elif re.search(rf"\b{re.escape(token)}\b", lowered):
             return False, f"Forbidden token detected: {token}"
+    try:
+        tree = ast.parse(text.replace("^", "**"), mode="eval")
+    except SyntaxError as exc:
+        return False, f"Syntax error: {exc}"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            return False, "Attribute access is disallowed"
+        if isinstance(node, ast.Name) and node.id.startswith("_"):
+            return False, f"Underscore identifier disallowed: {node.id}"
+        if isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name) or node.func.id not in _SAFE_FUNCS:
+                return False, "Disallowed function call in expression"
+            if node.keywords:
+                return False, "Keyword arguments are disallowed"
     return True, ""
 
 
@@ -197,9 +218,12 @@ def _verify_numeric_fallback(lhs_str: str, rhs_str: str) -> VerificationResult:
         )
     if zero_hits > 0 and nonzero_hits == 0:
         return VerificationResult(
-            status="EXACT_IDENTITY",
-            simplified_diff="0",
-            detail=f"Verified numerically across {zero_hits}/{total} random points (100-point probe).",
+            status="CONDITIONAL_OR_FALSE",
+            simplified_diff="0 (numeric-only, unproven)",
+            detail=(
+                f"Matched on {zero_hits}/{total} sampled points in [-5, 5], but SymPy is "
+                "unavailable so exact symbolic identity cannot be proven (100-point numeric probe)."
+            ),
         )
     if zero_hits > 0 and nonzero_hits > 0:
         return VerificationResult(
@@ -225,6 +249,7 @@ def _worker_verify(lhs_str: str, rhs_str: str, queue: Any) -> None:
 
         ns = _safe_sympy_namespace()
         sympy_globals = {
+            "__builtins__": {},
             "Integer": sp.Integer,
             "Float": sp.Float,
             "Rational": sp.Rational,
@@ -247,7 +272,7 @@ def _worker_verify(lhs_str: str, rhs_str: str, queue: Any) -> None:
         except Exception:
             z_hits, nz_hits, cex, num_note = 0, 0, None, ""
 
-        if diff == 0 or (z_hits >= 50 and nz_hits == 0):
+        if diff == 0:
             queue.put(
                 VerificationResult(
                     status="EXACT_IDENTITY",
